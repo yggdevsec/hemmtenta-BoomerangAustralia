@@ -1,0 +1,44 @@
+sequenceDiagram
+    autonumber
+    actor P as Player/Client
+    participant N as NetworkService
+    participant G as GameEngine
+    participant D as Deck
+    participant R as DraftService
+    participant S as ScoringEngine
+    participant SR as IScoringRule
+    participant ST as GameState
+
+    G->>ST: Initialize game (2-4 players)
+    loop Four rounds
+        G->>D: Shuffle and deal 7 cards per player
+        D-->>G: Hands
+        G->>ST: Update hands and round number
+        G->>N: Request hidden Throw selection
+        N->>P: Show own hand and ask for card
+        P-->>N: Selected card
+        N-->>G: Throw card choice
+        G->>R: Store Throw (keep hidden)
+        loop Five draft and pass steps
+            G->>N: Request card choice
+            N->>P: Show current hand
+            P-->>N: Selected card
+            N-->>G: Card choice
+            G->>R: Draft card and pass remaining hand
+            G->>N: Reveal newly drafted cards
+        end
+        G->>R: Pass final card and assign Catch
+        G->>S: CalculateRoundScores(GameState)
+        loop Each enabled scoring rule
+            S->>SR: CalculateScore(state, player)
+            SR-->>S: Category points
+        end
+        S-->>G: Round scores and bonuses
+        G->>ST: Store points and visited sites
+        G->>N: Publish round scores
+        N->>P: Show round results
+    end
+    G->>S: CalculateFinalScores and DetermineWinner
+    S-->>G: Winner and final standings
+    G->>N: Publish final standings
+    N->>P: Show winner

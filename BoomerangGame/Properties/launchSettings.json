@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "BoomerangGame": {
+      "commandName": "Project",
+      "commandLineArgs": "1 1"
+    }
+  }
+}

@@ -1,0 +1,254 @@
+classDiagram
+    direction TB
+
+    namespace Models {
+        class Card {
+            +Id: int
+            +Number: int
+            +SiteId: string
+            +RegionId: string?
+            +Features: IReadOnlyList~CardFeature~
+        }
+        class CardFeature {
+            +Category: string
+            +Value: string
+        }
+        class Player {
+            +PlayerId: int
+            +Hand: IReadOnlyList~Card~
+            +Draft: IReadOnlyList~Card~
+            +VisitedSites: IReadOnlySet~string~
+            +UsedScoringOptions: IReadOnlySet~string~
+            +ReceiveHand(cards)
+            +DraftCard(card)
+            +AddCatchCard(card)
+            +RegisterVisitedSite(siteId)
+        }
+        class GameState {
+            +CurrentRound: int
+            +Phase: GamePhase
+            +Players: IReadOnlyList~Player~
+            +ClaimedRegions: IReadOnlySet~string~
+            +ScoreHistory: IReadOnlyDictionary
+            +AdvanceRound()
+            +MarkRegionClaimed(regionId)
+            +RecordScores(result: ScoreResult)
+        }
+        class GamePhase {
+            <<enumeration>>
+            Waiting
+            Drafting
+            Scoring
+            Finished
+        }
+        class Deck {
+            -allCards: List~Card~
+            -remainingCards: List~Card~
+            +RemainingCount: int
+            +Deck(cards, random)
+            +Shuffle()
+            +Deal(count: int) IReadOnlyList~Card~
+            +Reset()
+        }
+    }
+
+    namespace Engine {
+        class GameEngine {
+            +GameEngine(setup, playerGateways)
+            +StartGame()
+            +PlayRound()
+            +FinishGame()
+        }
+        class DraftService {
+            +SelectThrow(player, card)
+            +SelectCard(player, card)
+            +PassHands(players, direction)
+            +AssignCatchCards(players, direction)
+        }
+    }
+
+    namespace Scoring {
+        class ScoringEngine {
+            +ScoringEngine(rules: GameRules)
+            +CalculateRoundScores(context: ScoringContext) ScoreResult
+            +CalculateFinalScores(context: ScoringContext) ScoreResult
+        }
+        class IScoringRule {
+            <<interface>>
+            +Calculate(context: ScoringContext) ScoreResult
+        }
+        class ScoringContext {
+            +RoundNumber: int
+            +Phase: ScoringPhase
+            +DraftsByPlayer: IReadOnlyDictionary
+            +VisitedSitesByPlayer: IReadOnlyDictionary
+            +ClaimedRegions: IReadOnlySet~string~
+            +UsedActivitiesByPlayer: IReadOnlyDictionary
+            +SelectedActivitiesByPlayer: IReadOnlyDictionary
+            +ScoreHistory: IReadOnlyDictionary
+        }
+        class ScoringPhase {
+            <<enumeration>>
+            Round
+            Final
+        }
+        class ScoreResult {
+            +CategoryScores: IReadOnlyDictionary
+            +AwardedBonuses: IReadOnlyList
+            +Ranking: IReadOnlyList
+        }
+        class MatchingPairsRule {
+            -category: string
+            -pointValues: IReadOnlyDictionary
+            +Calculate(context: ScoringContext) ScoreResult
+        }
+        class ThrowCatchDifferenceRule {
+            +Calculate(context: ScoringContext) ScoreResult
+        }
+        class TouristSiteRule {
+            +Calculate(context: ScoringContext) ScoreResult
+        }
+        class RegionBonusRule {
+            +Calculate(context: ScoringContext) ScoreResult
+        }
+        class ActivityRule {
+            +Calculate(context: ScoringContext) ScoreResult
+        }
+        class CollectionRule {
+            +Calculate(context: ScoringContext) ScoreResult
+        }
+    }
+
+    namespace Configuration {
+        class GameSetup {
+            <<record>>
+            +Rules: GameRules
+            +Deck: Deck
+        }
+        class GameRules {
+            +Edition: GameEdition
+            +MinPlayers: int
+            +MaxPlayers: int
+            +RoundCount: int
+            +CardsPerPlayer: int
+            +InitialPassDirection: PassDirection
+            +AlternatePassDirection: bool
+            +ScoringRules: IReadOnlyList~IScoringRule~
+            +TieBreakCategories: IReadOnlyList~string~
+            +ValidatePlayerCount(count: int)
+            +GetPassDirection(round: int) PassDirection
+        }
+        class GameEdition {
+            <<enumeration>>
+            Australia
+            Europe
+            USA
+        }
+        class PassDirection {
+            <<enumeration>>
+            Clockwise
+            CounterClockwise
+        }
+        class IGameEditionProvider {
+            <<interface>>
+            +Edition: GameEdition
+            +CreateGameSetup() GameSetup
+        }
+        class AustraliaEditionProvider {
+            +Edition: GameEdition
+            +CreateGameSetup() GameSetup
+        }
+        class CardLoader {
+            +LoadCards(path: string) IReadOnlyList~Card~
+        }
+    }
+
+    namespace Communication {
+        class IPlayerGateway {
+            <<interface>>
+            +RequestCardSelectionAsync(playerId, request, token) Task~int~
+            +SendPlayerUpdateAsync(playerId, update, token) Task
+        }
+        class CardSelectionRequest {
+            +Type: SelectionType
+            +AvailableCards: IReadOnlyList~Card~
+        }
+        class SelectionType {
+            <<enumeration>>
+            Throw
+            Draft
+        }
+        class PlayerUpdate {
+            +Message: string
+        }
+    }
+
+    namespace Server {
+        class NetworkService {
+            +StartAsync() Task
+            +StopAsync() Task
+            +RequestCardSelectionAsync(playerId, request, token) Task~int~
+            +SendPlayerUpdateAsync(playerId, update, token) Task
+        }
+        class ClientSession {
+            +PlayerId: int?
+            +SendAsync(message, token) Task
+            +ReceiveAsync(token) Task~string~
+            +DisposeAsync() ValueTask
+        }
+        class BotPlayerGateway {
+            -random: Random
+            +RequestCardSelectionAsync(playerId, request, token) Task~int~
+            +SendPlayerUpdateAsync(playerId, update, token) Task
+        }
+    }
+
+    GameEngine --> GameSetup : receives
+    GameEngine --> GameState : manages
+    GameEngine --> DraftService : coordinates
+    GameEngine --> ScoringEngine : requests scoring
+    GameEngine --> IPlayerGateway : uses per player
+    GameEngine ..> ScoringContext : creates snapshot
+    GameEngine ..> ScoreResult : records once
+
+    GameSetup --> GameRules : references
+    GameSetup --> Deck : references
+    GameRules --> GameEdition : identifies
+    GameRules --> PassDirection : configures
+    GameRules --> IScoringRule : selects
+
+    GameState "1" o-- "2..4" Player : contains
+    GameState --> GamePhase : tracks
+    GameState --> ScoreResult : records history
+    Player --> Card : holds dealt cards
+    Deck --> Card : manages full deck
+    Card "1" *-- "0..*" CardFeature : contains
+    DraftService --> Player : updates hands
+    DraftService --> PassDirection : uses
+
+    ScoringEngine --> GameRules : uses configuration
+    ScoringEngine --> IScoringRule : executes
+    ScoringEngine --> ScoringContext : reads snapshot
+    ScoringEngine ..> ScoreResult : returns
+    ScoringContext --> ScoringPhase : identifies phase
+    MatchingPairsRule ..|> IScoringRule
+    ThrowCatchDifferenceRule ..|> IScoringRule
+    TouristSiteRule ..|> IScoringRule
+    RegionBonusRule ..|> IScoringRule
+    ActivityRule ..|> IScoringRule
+    CollectionRule ..|> IScoringRule
+
+    AustraliaEditionProvider ..|> IGameEditionProvider
+    AustraliaEditionProvider --> CardLoader : loads Australia CSV
+    AustraliaEditionProvider ..> GameRules : configures
+    AustraliaEditionProvider ..> Deck : constructs
+    AustraliaEditionProvider ..> GameSetup : creates
+    CardLoader ..> Card : creates
+
+    NetworkService ..|> IPlayerGateway
+    BotPlayerGateway ..|> IPlayerGateway
+    NetworkService "1" o-- "0..*" ClientSession : manages
+    IPlayerGateway ..> CardSelectionRequest : receives request
+    IPlayerGateway ..> PlayerUpdate : sends update
+    CardSelectionRequest --> SelectionType : specifies
+    CardSelectionRequest --> Card : offers own hand
