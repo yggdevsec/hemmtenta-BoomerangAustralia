@@ -6,6 +6,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <None Include=".github\workflow\ci.yml" />
+    <None Include=".github\workflows\ci.yml" />
   </ItemGroup>
 </Project>
