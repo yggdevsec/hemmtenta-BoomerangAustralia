@@ -152,9 +152,9 @@ static async Task RunGameAsync(CancellationToken cancellationToken)
             engine.StartNextRound();
         }
 
-        DisplayFinalResult(engine);
 
         await clientTask;
+        DisplayFinalResult(engine);
     }
     finally
     {
@@ -249,9 +249,7 @@ static async Task SendPlayerUpdatesAsync(
     }
 }
 
-/// <summary>
-/// Displays the cumulative scores after the final round.
-/// </summary>
+
 static void DisplayFinalResult(GameEngine engine)
 {
     var result = engine.FinalResult;
@@ -265,14 +263,18 @@ static void DisplayFinalResult(GameEngine engine)
     Console.WriteLine("=== FINAL RESULT ===");
 
     var orderedPlayers = engine.State.Players
-        .OrderByDescending(player => result.GetTotalScore(player.Id));
+        .OrderBy(player => result.Ranking[player.Id]);
 
     foreach (var player in orderedPlayers)
     {
+        var rank = result.Ranking[player.Id];
+        var total = result.GetTotalScore(player.Id);
+
         Console.WriteLine(
-            $"{player.Name}: {result.GetTotalScore(player.Id)} points");
+            $"Rank {rank}: {player.Name} - {total} points");
     }
 }
+
 
 
 static async Task<IReadOnlyDictionary<int, string?>> RequestActivitiesAsync(

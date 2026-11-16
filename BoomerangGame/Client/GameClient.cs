@@ -206,7 +206,15 @@ public sealed class GameClient
 
         foreach (var player in faceUpCards.EnumerateObject())
         {
-            DisplayCards($"Player {player.Name} - face-up cards", player.Value);
+            var playerName = player.Name switch
+            {
+                "1" => "Human",
+                "2" => "Bot 1",
+                "3" => "Bot 2",
+                _ => $"Player {player.Name}"
+            };
+
+            DisplayCards($"{playerName} - face-up cards", player.Value);
         }
 
         if (update.TryGetProperty("latestScore", out var latestScore) &&
