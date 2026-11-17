@@ -10,3 +10,6 @@
 # Test results and coverage
 **/TestResults/
 coverage-report/
+coveragereport/
+CoverageLatest/
+coveragereport-refactored/
