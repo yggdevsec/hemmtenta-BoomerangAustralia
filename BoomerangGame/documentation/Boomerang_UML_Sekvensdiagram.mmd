@@ -1,7 +1,10 @@
 sequenceDiagram
     autonumber
-    actor P as Player/Client
-    participant N as NetworkService
+
+    actor P as Human Player
+    participant C as GameClient
+    participant H as Program.cs
+    participant GW as IPlayerGateway
     participant G as GameEngine
     participant D as Deck
     participant R as DraftService
@@ -9,36 +12,119 @@ sequenceDiagram
     participant SR as IScoringRule
     participant ST as GameState
 
-    G->>ST: Initialize game (2-4 players)
-    loop Four rounds
-        G->>D: Shuffle and deal 7 cards per player
-        D-->>G: Hands
-        G->>ST: Update hands and round number
-        G->>N: Request hidden Throw selection
-        N->>P: Show own hand and ask for card
-        P-->>N: Selected card
-        N-->>G: Throw card choice
-        G->>R: Store Throw (keep hidden)
-        loop Five draft and pass steps
-            G->>N: Request card choice
-            N->>P: Show current hand
-            P-->>N: Selected card
-            N-->>G: Card choice
-            G->>R: Draft card and pass remaining hand
-            G->>N: Reveal newly drafted cards
-        end
-        G->>R: Pass final card and assign Catch
-        G->>S: CalculateRoundScores(GameState)
-        loop Each enabled scoring rule
-            S->>SR: CalculateScore(state, player)
-            SR-->>S: Category points
-        end
-        S-->>G: Round scores and bonuses
-        G->>ST: Store points and visited sites
-        G->>N: Publish round scores
-        N->>P: Show round results
+    Note over H,G: Server starts with 2-4 players
+
+    H->>H: CreatePlayers(humans, bots)
+    H->>H: CreateGameSetup()
+    H->>G: new GameEngine(setup, players)
+    G->>ST: new GameState(players)
+
+    opt Additional network players
+        H->>H: Start TCP listener
+        C->>H: Connect to server
+        H->>GW: Create NetworkService
+        H->>H: Wait for remaining players
     end
-    G->>S: CalculateFinalScores and DetermineWinner
-    S-->>G: Winner and final standings
-    G->>N: Publish final standings
-    N->>P: Show winner
+
+    Note over GW: LocalConsolePlayerGateway
+    Note over GW: NetworkService or BotPlayerGateway
+
+    H->>G: StartGame()
+    G->>D: Shuffle()
+    G->>ST: StartNextRound()
+
+    loop Each player
+        G->>D: Deal(7)
+        D-->>G: Seven cards
+        G->>G: Set player hand
+    end
+
+    G->>R: Create DraftService
+
+    loop Four rounds
+
+        loop Six card selections
+
+            H->>GW: SendPlayerUpdateAsync()
+            GW-->>P: Show permitted card information
+
+            H->>GW: RequestCardSelectionAsync()
+
+            alt Remote human player
+                GW->>C: Send cardSelectionRequest
+                C->>P: Display available cards
+                P-->>C: Select card
+                C-->>GW: Return CardId
+            else Local human player
+                GW->>P: Show available cards
+                P-->>GW: Enter CardId
+            else Bot player
+                GW->>GW: Select random available card
+            end
+
+            GW-->>H: Selected CardId
+
+            Note over H,G: Collect selections from every player
+
+            loop Each player
+                H->>G: SelectCard(playerId, cardId)
+                G->>R: SelectCard(playerId, cardId)
+            end
+
+            opt More card selections remain
+                H->>G: PassHands()
+                G->>R: PassHands()
+            end
+        end
+
+        H->>G: CompleteDraft()
+        G->>R: CompleteRound()
+        Note over R: Assign final Catch cards
+
+        H->>GW: SendPlayerUpdateAsync()
+        Note over GW: Throw cards can now be revealed
+
+        H->>GW: RequestActivitySelectionAsync()
+        GW-->>H: Selected ActivityId or null
+
+        H->>G: CompleteRound(selectedActivities)
+
+        G->>S: CalculateScores(round context)
+
+        loop Each active scoring rule
+            S->>SR: CalculateScores(context)
+            SR-->>S: Player category points
+        end
+
+        S-->>G: Round ScoreResult
+
+        G->>ST: BeginScoring()
+        G->>G: Register visited sites
+        G->>ST: TryClaimRegion()
+        G->>ST: RecordScoreResult(round result)
+
+        opt Final round
+            G->>S: CalculateScores(final context)
+            S-->>G: Cumulative final scores
+            G->>G: AddRanking()
+            G->>ST: RecordScoreResult(final result)
+            G->>ST: FinishGame()
+        end
+
+        G-->>H: Round ScoreResult
+
+        H->>GW: SendPlayerUpdateAsync()
+        GW-->>P: Show round results
+
+        opt More rounds remain
+            H->>G: StartNextRound()
+            G->>D: Reset()
+            G->>ST: StartNextRound()
+            G->>D: Deal cards
+            G->>R: Create DraftService
+        end
+    end
+
+    H->>G: Read FinalResult
+    G-->>H: Final scores and ranking
+    H->>P: DisplayFinalResult()
