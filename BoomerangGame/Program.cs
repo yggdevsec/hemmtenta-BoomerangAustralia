@@ -10,13 +10,15 @@ using BoomerangGame.Models;
 using BoomerangGame.Networking;
 
 const int HumanPlayerId = 1;
-const int BotPlayerCount = 2;
+const int ServerPort = 2048;
+const int MinPlayers = 2;
+const int MaxPlayers = 4;
 
 using var cancellationSource = new CancellationTokenSource();
 
-ConsoleCancelEventHandler cancelHandler = (_, args) =>
+ConsoleCancelEventHandler cancelHandler = (_, eventArgs) =>
 {
-    args.Cancel = true;
+    eventArgs.Cancel = true;
     cancellationSource.Cancel();
 };
 
@@ -24,7 +26,44 @@ Console.CancelKeyPress += cancelHandler;
 
 try
 {
-    await RunGameAsync(cancellationSource.Token);
+    if (args.Length == 1)
+    {
+        if (!IPAddress.TryParse(args[0], out var serverAddress))
+        {
+            throw new ArgumentException("Invalid server IP address.");
+        }
+
+        Console.WriteLine($"Connecting to {serverAddress}:{ServerPort}...");
+
+        var client = new GameClient();
+
+        await client.RunAsync(
+            serverAddress,
+            ServerPort,
+            cancellationSource.Token);
+    }
+    else if (args.Length == 2 &&
+             int.TryParse(args[0], out var humanPlayers) &&
+             int.TryParse(args[1], out var botPlayers) &&
+             humanPlayers >= 1 &&
+             botPlayers >= 0 &&
+             humanPlayers + botPlayers is >= MinPlayers and <= MaxPlayers)
+    {
+        await RunGameAsync(
+            humanPlayers,
+            botPlayers,
+            cancellationSource.Token);
+    }
+    else
+    {
+        Console.WriteLine("Boomerang Australia");
+        Console.WriteLine($"Total players must be between {MinPlayers} and {MaxPlayers}.");
+        Console.WriteLine("At least one human player is required.");
+        Console.WriteLine();
+        Console.WriteLine("Server: dotnet run -- numPlayers numBots");
+        Console.WriteLine("Client: dotnet run -- IP");
+        Environment.ExitCode = 1;
+    }
 }
 catch (OperationCanceledException) when (cancellationSource.IsCancellationRequested)
 {
@@ -42,9 +81,12 @@ finally
 }
 
 /// <summary>
-/// Creates the game, starts the local client and runs the rounds.
+/// Creates a game with local, network and bot players.
 /// </summary>
-static async Task RunGameAsync(CancellationToken cancellationToken)
+static async Task RunGameAsync(
+    int humanPlayers,
+    int botPlayers,
+    CancellationToken cancellationToken)
 {
     var cardFilePath = Path.Combine(
         AppContext.BaseDirectory,
@@ -55,52 +97,90 @@ static async Task RunGameAsync(CancellationToken cancellationToken)
     var provider = new AustraliaEditionProvider(cardFilePath);
     var setup = provider.CreateGameSetup();
 
-    var players = new List<Player>
-    {
-        new(HumanPlayerId, "Human")
-    };
+    var players = new List<Player>();
 
-    for (var index = 1; index <= BotPlayerCount; index++)
+    for (var index = 1; index <= humanPlayers; index++)
     {
-        players.Add(new Player(index + HumanPlayerId, $"Bot {index}"));
+        players.Add(new Player(index, $"Human {index}"));
+    }
+
+    for (var index = 1; index <= botPlayers; index++)
+    {
+        var playerId = humanPlayers + index;
+
+        players.Add(new Player(playerId, $"Bot {index}"));
     }
 
     var engine = new GameEngine(setup, players);
 
-    var listener = new TcpListener(IPAddress.Loopback, 0);
+    var gateways = new Dictionary<int, IPlayerGateway>
+    {
+        [HumanPlayerId] = new LocalConsolePlayerGateway(HumanPlayerId)
+    };
+
+    var remoteGateways = new List<NetworkService>();
+
+    TcpListener? listener = null;
 
     try
     {
-        listener.Start();
+        Console.WriteLine("=== Boomerang Australia ===");
+        Console.WriteLine($"Human players: {humanPlayers}");
+        Console.WriteLine($"Bots: {botPlayers}");
+        Console.WriteLine($"Total players: {players.Count}");
 
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-
-        Console.WriteLine("Starting Boomerang Australia...");
-        Console.WriteLine($"Local server listening on port {port}.");
-
-        var client = new GameClient();
-        var clientTask = client.RunAsync(
-            IPAddress.Loopback,
-            port,
-            cancellationToken);
-
-        var tcpClient = await listener.AcceptTcpClientAsync(cancellationToken);
-
-        listener.Stop();
-
-        await using var humanGateway = new NetworkService(
-            HumanPlayerId,
-            new ClientSession(tcpClient));
-
-        var gateways = new Dictionary<int, IPlayerGateway>
+        if (humanPlayers > 1)
         {
-            [HumanPlayerId] = humanGateway
-        };
+            listener = new TcpListener(IPAddress.Any, ServerPort);
+            listener.Start();
 
-        foreach (var player in players.Where(player => player.Id != HumanPlayerId))
-        {
-            gateways.Add(player.Id, new BotPlayerGateway(player.Id));
+            Console.WriteLine();
+            Console.WriteLine($"Server listening on port {ServerPort}.");
+
+            for (var playerId = HumanPlayerId + 1;
+                 playerId <= humanPlayers;
+                 playerId++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                Console.WriteLine(
+                    $"Waiting for Human {playerId} to connect...");
+
+                var tcpClient = await listener.AcceptTcpClientAsync(
+                    cancellationToken);
+
+                try
+                {
+                    var gateway = new NetworkService(
+                        playerId,
+                        new ClientSession(tcpClient));
+
+                    remoteGateways.Add(gateway);
+                    gateways.Add(playerId, gateway);
+                }
+                catch
+                {
+                    tcpClient.Dispose();
+                    throw;
+                }
+
+                Console.WriteLine($"Human {playerId} connected.");
+            }
+
+            listener.Stop();
+            listener = null;
         }
+
+        foreach (var player in players.Skip(humanPlayers))
+        {
+            gateways.Add(
+                player.Id,
+                new BotPlayerGateway(player.Id));
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("All players are ready.");
+        Console.WriteLine("Starting game...");
 
         engine.StartGame();
 
@@ -109,7 +189,7 @@ static async Task RunGameAsync(CancellationToken cancellationToken)
             cancellationToken.ThrowIfCancellationRequested();
 
             Console.WriteLine();
-            Console.WriteLine($"Round {engine.State.CurrentRound}");
+            Console.WriteLine($"=== Round {engine.State.CurrentRound} ===");
 
             await PlayRoundAsync(
                 engine,
@@ -152,18 +232,21 @@ static async Task RunGameAsync(CancellationToken cancellationToken)
             engine.StartNextRound();
         }
 
-
-        await clientTask;
         DisplayFinalResult(engine);
     }
     finally
     {
-        listener.Stop();
+        listener?.Stop();
+
+        foreach (var gateway in remoteGateways)
+        {
+            await gateway.DisposeAsync();
+        }
     }
 }
 
 /// <summary>
-/// Runs card selections and passing for one round.
+/// Runs card selection and passing for one round.
 /// </summary>
 static async Task PlayRoundAsync(
     GameEngine engine,
@@ -173,7 +256,9 @@ static async Task PlayRoundAsync(
     var cardsPerPlayer = engine.State.Players[0].Hand.Count;
     var selectionCount = cardsPerPlayer - 1;
 
-    for (var selectionIndex = 0; selectionIndex < selectionCount; selectionIndex++)
+    for (var selectionIndex = 0;
+         selectionIndex < selectionCount;
+         selectionIndex++)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -205,7 +290,9 @@ static async Task PlayRoundAsync(
 
         foreach (var selection in selections)
         {
-            engine.SelectCard(selection.PlayerId, selection.CardId);
+            engine.SelectCard(
+                selection.PlayerId,
+                selection.CardId);
         }
 
         if (selectionIndex < selectionCount - 1)
@@ -216,14 +303,16 @@ static async Task PlayRoundAsync(
 }
 
 /// <summary>
-/// Sends each player a view containing only permitted card information.
+/// Sends each player only the information they are allowed to see.
 /// </summary>
 static async Task SendPlayerUpdatesAsync(
     GameEngine engine,
     IReadOnlyDictionary<int, IPlayerGateway> gateways,
     CancellationToken cancellationToken)
 {
-    var revealThrow = engine.State.Phase != GamePhase.Drafting || engine.IsDraftComplete;
+    var revealThrow = engine.State.Phase != GamePhase.Drafting ||
+                      engine.IsDraftComplete;
+
     var latestScore = engine.State.ScoreHistory.LastOrDefault();
 
     foreach (var recipient in engine.State.Players)
@@ -249,7 +338,61 @@ static async Task SendPlayerUpdatesAsync(
     }
 }
 
+/// <summary>
+/// Requests an activity selection from each player.
+/// </summary>
+static async Task<IReadOnlyDictionary<int, string?>> RequestActivitiesAsync(
+    GameEngine engine,
+    IReadOnlyDictionary<int, IPlayerGateway> gateways,
+    CancellationToken cancellationToken)
+{
+    const string ActivityCategory = "Activity";
 
+    var selectionTasks = engine.State.Players.Select(async player =>
+    {
+        var availableActivities = player.Draft
+            .SelectMany(card => card.Features)
+            .Where(feature => feature.Category == ActivityCategory)
+            .GroupBy(
+                feature => feature.Value,
+                StringComparer.Ordinal)
+            .Where(group => !player.UsedActivities.Contains(group.Key))
+            .ToDictionary(
+                group => group.Key,
+                group => group.Count(),
+                StringComparer.Ordinal);
+
+        if (availableActivities.Count == 0)
+        {
+            return (
+                PlayerId: player.Id,
+                ActivityId: (string?)null);
+        }
+
+        var request = new ActivitySelectionRequest(
+            player.Id,
+            engine.State.CurrentRound,
+            availableActivities);
+
+        var activityId = await gateways[player.Id].RequestActivitySelectionAsync(
+            request,
+            cancellationToken);
+
+        return (
+            PlayerId: player.Id,
+            ActivityId: activityId);
+    });
+
+    var selections = await Task.WhenAll(selectionTasks);
+
+    return selections.ToDictionary(
+        selection => selection.PlayerId,
+        selection => selection.ActivityId);
+}
+
+/// <summary>
+/// Displays cumulative scores in ranking order.
+/// </summary>
 static void DisplayFinalResult(GameEngine engine)
 {
     var result = engine.FinalResult;
@@ -268,55 +411,10 @@ static void DisplayFinalResult(GameEngine engine)
     foreach (var player in orderedPlayers)
     {
         var rank = result.Ranking[player.Id];
+
         var total = result.GetTotalScore(player.Id);
 
         Console.WriteLine(
             $"Rank {rank}: {player.Name} - {total} points");
     }
 }
-
-
-
-static async Task<IReadOnlyDictionary<int, string?>> RequestActivitiesAsync(
-    GameEngine engine,
-    IReadOnlyDictionary<int, IPlayerGateway> gateways,
-    CancellationToken cancellationToken)
-{
-    const string ActivityCategory = "Activity";
-
-    var selectionTasks = engine.State.Players.Select(async player =>
-    {
-        var availableActivities = player.Draft
-            .SelectMany(card => card.Features)
-            .Where(feature => feature.Category == ActivityCategory)
-            .GroupBy(feature => feature.Value, StringComparer.Ordinal)
-            .Where(group => !player.UsedActivities.Contains(group.Key))
-            .ToDictionary(
-                group => group.Key,
-                group => group.Count(),
-                StringComparer.Ordinal);
-
-        if (availableActivities.Count == 0)
-        {
-            return (PlayerId: player.Id, ActivityId: (string?)null);
-        }
-
-        var request = new ActivitySelectionRequest(
-            player.Id,
-            engine.State.CurrentRound,
-            availableActivities);
-
-        var activityId = await gateways[player.Id].RequestActivitySelectionAsync(
-            request,
-            cancellationToken);
-
-        return (PlayerId: player.Id, ActivityId: activityId);
-    });
-
-    var selections = await Task.WhenAll(selectionTasks);
-
-    return selections.ToDictionary(
-        selection => selection.PlayerId,
-        selection => selection.ActivityId);
-}
-

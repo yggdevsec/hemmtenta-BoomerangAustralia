@@ -137,7 +137,6 @@ public sealed class NetworkService : IPlayerGateway, IAsyncDisposable
         _selectionLock.Dispose();
     }
 
-
     /// <summary>
     /// Requests an activity selection from the connected player.
     /// </summary>
@@ -184,7 +183,6 @@ public sealed class NetworkService : IPlayerGateway, IAsyncDisposable
             _selectionLock.Release();
         }
     }
-
 
     private sealed record CardSelectionResponse(int CardId);
 }

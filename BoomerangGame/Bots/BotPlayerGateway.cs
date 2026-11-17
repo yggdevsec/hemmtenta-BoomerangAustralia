@@ -68,7 +68,6 @@ public sealed class BotPlayerGateway : IPlayerGateway
         }
     }
 
-
     /// <summary>
     /// Selects a random available activity or skips activity scoring.
     /// </summary>

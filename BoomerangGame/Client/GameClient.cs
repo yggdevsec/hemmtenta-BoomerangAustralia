@@ -211,6 +211,7 @@ public sealed class GameClient
                 "1" => "Human",
                 "2" => "Bot 1",
                 "3" => "Bot 2",
+                "4" => "Bot 3",
                 _ => $"Player {player.Name}"
             };
 
@@ -294,7 +295,6 @@ public sealed class GameClient
 
         Console.WriteLine($"Total: {total}");
     }
-
 
     /// <summary>
     /// Displays available activities and sends the player's selection.

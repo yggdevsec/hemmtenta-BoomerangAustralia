@@ -143,7 +143,7 @@ public sealed class CardLoader
                 siteId,
                 regionId,
                 features));
-            }
+        }
 
         if (cards.Count == 0)
         {
