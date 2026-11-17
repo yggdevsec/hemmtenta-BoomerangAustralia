@@ -6,6 +6,7 @@ using System.Text.Json;
 using BoomerangGame.Communication;
 using BoomerangGame.Models;
 using BoomerangGame.Networking;
+using BoomerangGame.Presentation;
 
 namespace BoomerangGame.Client;
 
@@ -16,8 +17,16 @@ public sealed class GameClient
 {
     private const string CardSelectionRequestType = "cardSelectionRequest";
     private const string PlayerUpdateType = "playerUpdate";
-
     private const string ActivitySelectionRequestType = "activitySelectionRequest";
+
+    private readonly IGameOutput _output;
+
+    public GameClient(IGameOutput output)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+
+        _output = output;
+    }
 
     /// <summary>
     /// Connects to the game server and processes incoming messages.
@@ -40,13 +49,14 @@ public sealed class GameClient
 
         await using var session = new ClientSession(client);
 
-        Console.WriteLine("Connected to Boomerang server.");
+        _output.WriteLine("Connected to Boomerang server.");
 
         try
         {
             while (!cancellationToken.IsCancellationRequested)
             {
-                var message = await session.ReceiveAsync<JsonElement>(cancellationToken);
+                var message = await session.ReceiveAsync<JsonElement>(
+                    cancellationToken);
 
                 if (message.ValueKind != JsonValueKind.Object)
                 {
@@ -66,9 +76,11 @@ public sealed class GameClient
 
                     case PlayerUpdateType:
                         var update = message.GetProperty("update");
+
                         DisplayPlayerUpdate(update);
 
-                        if (update.GetProperty("phase").GetInt32() == (int)GamePhase.Finished)
+                        if (update.GetProperty("phase").GetInt32() ==
+                            (int)GamePhase.Finished)
                         {
                             return;
                         }
@@ -83,29 +95,32 @@ public sealed class GameClient
                         break;
 
                     default:
-                        throw new InvalidDataException($"Unknown message type: {messageType}.");
+                        throw new InvalidDataException(
+                            $"Unknown message type: {messageType}.");
                 }
             }
         }
         catch (EndOfStreamException)
         {
-            Console.WriteLine("Disconnected from server.");
+            _output.WriteLine("Disconnected from server.");
         }
         catch (IOException exception)
         {
-            Console.WriteLine($"Network error: {exception.Message}");
+            _output.WriteError($"Network error: {exception.Message}");
         }
     }
 
     /// <summary>
     /// Displays available cards and sends the selected card ID.
     /// </summary>
-    private static async Task HandleCardSelectionAsync(
+    private async Task HandleCardSelectionAsync(
         ClientSession session,
         JsonElement request,
         CancellationToken cancellationToken)
     {
-        var selectionType = (SelectionType)request.GetProperty("selectionType").GetInt32();
+        var selectionType = (SelectionType)request
+            .GetProperty("selectionType")
+            .GetInt32();
 
         if (!Enum.IsDefined(selectionType))
         {
@@ -121,8 +136,9 @@ public sealed class GameClient
 
         var cardIds = new HashSet<int>();
 
-        Console.WriteLine();
-        Console.WriteLine(selectionType == SelectionType.Throw
+        _output.WriteLine("");
+
+        _output.WriteLine(selectionType == SelectionType.Throw
             ? "Select your secret Throw card:"
             : "Select a face-up card:");
 
@@ -147,7 +163,7 @@ public sealed class GameClient
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            Console.Write("Enter card ID: ");
+            _output.Write("Enter card ID: ");
 
             var input = await Console.In.ReadLineAsync(cancellationToken);
 
@@ -156,21 +172,27 @@ public sealed class GameClient
                 throw new EndOfStreamException("Console input was closed.");
             }
 
-            if (!int.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out var cardId))
+            if (!int.TryParse(
+                input,
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out var cardId))
             {
-                Console.WriteLine("Enter a valid number.");
+                _output.WriteError("Enter a valid number.");
                 continue;
             }
 
             if (!cardIds.Contains(cardId))
             {
-                Console.WriteLine("The selected card is not available.");
+                _output.WriteError("The selected card is not available.");
                 continue;
             }
 
-            await session.SendAsync(new { CardId = cardId }, cancellationToken);
+            await session.SendAsync(
+                new { CardId = cardId },
+                cancellationToken);
 
-            Console.WriteLine("Card selection sent.");
+            _output.WriteLine("Card selection sent.");
             return;
         }
     }
@@ -178,7 +200,7 @@ public sealed class GameClient
     /// <summary>
     /// Displays the player's current game information.
     /// </summary>
-    private static void DisplayPlayerUpdate(JsonElement update)
+    private void DisplayPlayerUpdate(JsonElement update)
     {
         var playerId = update.GetProperty("playerId").GetInt32();
         var roundNumber = update.GetProperty("roundNumber").GetInt32();
@@ -189,10 +211,10 @@ public sealed class GameClient
             throw new InvalidDataException("Invalid game phase.");
         }
 
-        Console.WriteLine();
-        Console.WriteLine($"Player: {playerId}");
-        Console.WriteLine($"Round: {roundNumber}");
-        Console.WriteLine($"Phase: {phase}");
+        _output.WriteLine("");
+        _output.WriteLine($"Player: {playerId}");
+        _output.WriteLine($"Round: {roundNumber}");
+        _output.WriteLine($"Phase: {phase}");
 
         DisplayCards("Your hand", update.GetProperty("hand"));
         DisplayCards("Your drafted cards", update.GetProperty("ownDraft"));
@@ -206,16 +228,9 @@ public sealed class GameClient
 
         foreach (var player in faceUpCards.EnumerateObject())
         {
-            var playerName = player.Name switch
-            {
-                "1" => "Human",
-                "2" => "Bot 1",
-                "3" => "Bot 2",
-                "4" => "Bot 3",
-                _ => $"Player {player.Name}"
-            };
-
-            DisplayCards($"{playerName} - face-up cards", player.Value);
+            DisplayCards(
+                $"Player {player.Name} - face-up cards",
+                player.Value);
         }
 
         if (update.TryGetProperty("latestScore", out var latestScore) &&
@@ -225,19 +240,19 @@ public sealed class GameClient
         }
     }
 
-    private static void DisplayCards(string title, JsonElement cards)
+    private void DisplayCards(string title, JsonElement cards)
     {
         if (cards.ValueKind != JsonValueKind.Array)
         {
             throw new InvalidDataException("Card collection must be an array.");
         }
 
-        Console.WriteLine();
-        Console.WriteLine($"{title}:");
+        _output.WriteLine("");
+        _output.WriteLine($"{title}:");
 
         if (cards.GetArrayLength() == 0)
         {
-            Console.WriteLine("No cards.");
+            _output.WriteLine("No cards.");
             return;
         }
 
@@ -247,14 +262,15 @@ public sealed class GameClient
         }
     }
 
-    private static void DisplayCard(JsonElement card)
+    private void DisplayCard(JsonElement card)
     {
         var id = card.GetProperty("id").GetInt32();
         var name = card.GetProperty("name").GetString();
         var number = card.GetProperty("number").GetInt32();
         var siteId = card.GetProperty("siteId").GetString();
 
-        Console.WriteLine($"  [{id}] {name} - Site {siteId} - Number {number}");
+        _output.WriteLine(
+            $"  [{id}] {name} - Site {siteId} - Number {number}");
 
         var features = card.GetProperty("features");
 
@@ -263,19 +279,24 @@ public sealed class GameClient
             var category = feature.GetProperty("category").GetString();
             var value = feature.GetProperty("value").GetString();
 
-            Console.WriteLine($"      {category}: {value}");
+            _output.WriteLine(
+                $"      {category}: {value}");
         }
     }
 
-    private static void DisplayScore(JsonElement score, int playerId)
+    private void DisplayScore(JsonElement score, int playerId)
     {
-        Console.WriteLine();
-        Console.WriteLine("Latest score:");
+        _output.WriteLine("");
+        _output.WriteLine("Latest score:");
 
         var key = playerId.ToString(CultureInfo.InvariantCulture);
         var total = 0;
 
-        foreach (var propertyName in new[] { "categoryScores", "awardedBonuses" })
+        foreach (var propertyName in new[]
+        {
+            "categoryScores",
+            "awardedBonuses"
+        })
         {
             var scoresByPlayer = score.GetProperty(propertyName);
 
@@ -289,17 +310,17 @@ public sealed class GameClient
                 var points = category.Value.GetInt32();
                 total = checked(total + points);
 
-                Console.WriteLine($"  {category.Name}: {points}");
+                _output.WriteLine($"  {category.Name}: {points}");
             }
         }
 
-        Console.WriteLine($"Total: {total}");
+        _output.WriteLine($"Total: {total}");
     }
 
     /// <summary>
     /// Displays available activities and sends the player's selection.
     /// </summary>
-    private static async Task HandleActivitySelectionAsync(
+    private async Task HandleActivitySelectionAsync(
         ClientSession session,
         JsonElement request,
         CancellationToken cancellationToken)
@@ -308,7 +329,8 @@ public sealed class GameClient
 
         if (availableActivities.ValueKind != JsonValueKind.Object)
         {
-            throw new InvalidDataException("Available activities must be an object.");
+            throw new InvalidDataException(
+                "Available activities must be an object.");
         }
 
         var activities = new List<(string Id, int Count)>();
@@ -319,7 +341,8 @@ public sealed class GameClient
 
             if (string.IsNullOrWhiteSpace(activity.Name) || count <= 0)
             {
-                throw new InvalidDataException("Invalid activity information.");
+                throw new InvalidDataException(
+                    "Invalid activity information.");
             }
 
             activities.Add((activity.Name, count));
@@ -328,15 +351,15 @@ public sealed class GameClient
         activities.Sort((first, second) =>
             StringComparer.Ordinal.Compare(first.Id, second.Id));
 
-        Console.WriteLine();
-        Console.WriteLine("Select an activity to score:");
-        Console.WriteLine("[0] Skip activity scoring");
+        _output.WriteLine("");
+        _output.WriteLine("Select an activity to score:");
+        _output.WriteLine("[0] Skip activity scoring");
 
         for (var index = 0; index < activities.Count; index++)
         {
             var activity = activities[index];
 
-            Console.WriteLine(
+            _output.WriteLine(
                 $"[{index + 1}] {activity.Id} - {activity.Count} symbols");
         }
 
@@ -344,7 +367,7 @@ public sealed class GameClient
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            Console.Write("Enter activity number: ");
+            _output.Write("Enter activity number: ");
 
             var input = await Console.In.ReadLineAsync(cancellationToken);
 
@@ -357,7 +380,7 @@ public sealed class GameClient
                 selection < 0 ||
                 selection > activities.Count)
             {
-                Console.WriteLine("Enter a valid activity number.");
+                _output.WriteError("Enter a valid activity number.");
                 continue;
             }
 
@@ -365,14 +388,15 @@ public sealed class GameClient
                 ? null
                 : activities[selection - 1].Id;
 
-            await session.SendAsync(new { ActivityId = activityId }, cancellationToken);
+            await session.SendAsync(
+                new { ActivityId = activityId },
+                cancellationToken);
 
-            Console.WriteLine(activityId is null
+            _output.WriteLine(activityId is null
                 ? "Activity scoring skipped."
                 : $"Selected activity: {activityId}");
 
             return;
         }
     }
-
 }

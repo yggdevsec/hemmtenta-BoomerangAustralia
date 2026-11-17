@@ -8,11 +8,15 @@ using BoomerangGame.Editions;
 using BoomerangGame.Engine;
 using BoomerangGame.Models;
 using BoomerangGame.Networking;
+using BoomerangGame.Presentation;
 
 const int HumanPlayerId = 1;
 const int ServerPort = 2048;
 const int MinPlayers = 2;
 const int MaxPlayers = 4;
+
+// Create the output implementation.
+IGameOutput output = new ConsoleOutput();
 
 using var cancellationSource = new CancellationTokenSource();
 
@@ -33,9 +37,9 @@ try
             throw new ArgumentException("Invalid server IP address.");
         }
 
-        Console.WriteLine($"Connecting to {serverAddress}:{ServerPort}...");
+        output.WriteLine($"Connecting to {serverAddress}:{ServerPort}...");
 
-        var client = new GameClient();
+        var client = new GameClient(output);
 
         await client.RunAsync(
             serverAddress,
@@ -52,26 +56,31 @@ try
         await RunGameAsync(
             humanPlayers,
             botPlayers,
+            output,
             cancellationSource.Token);
     }
     else
     {
-        Console.WriteLine("Boomerang Australia");
-        Console.WriteLine($"Total players must be between {MinPlayers} and {MaxPlayers}.");
-        Console.WriteLine("At least one human player is required.");
-        Console.WriteLine();
-        Console.WriteLine("Server: dotnet run -- numPlayers numBots");
-        Console.WriteLine("Client: dotnet run -- IP");
+        output.WriteError(
+            $"Total players must be between {MinPlayers} and {MaxPlayers}.");
+
+        output.WriteError("At least one human player is required.");
+
+        output.WriteLine("");
+        output.WriteLine("Boomerang Australia");
+        output.WriteLine("Server: dotnet run -- numPlayers numBots");
+        output.WriteLine("Client: dotnet run -- IP");
+
         Environment.ExitCode = 1;
     }
 }
 catch (OperationCanceledException) when (cancellationSource.IsCancellationRequested)
 {
-    Console.WriteLine("Game cancelled.");
+    output.WriteLine("Game cancelled.");
 }
 catch (Exception exception)
 {
-    Console.Error.WriteLine($"Game error: {exception.Message}");
+    output.WriteError($"Game error: {exception.Message}");
     Environment.ExitCode = 1;
 }
 finally
@@ -86,8 +95,11 @@ finally
 static async Task RunGameAsync(
     int humanPlayers,
     int botPlayers,
+    IGameOutput output,
     CancellationToken cancellationToken)
 {
+    ArgumentNullException.ThrowIfNull(output);
+
     var cardFilePath = Path.Combine(
         AppContext.BaseDirectory,
         "Data",
@@ -113,9 +125,12 @@ static async Task RunGameAsync(
 
     var engine = new GameEngine(setup, players);
 
+    // Inject the same output implementation into the local gateway.
     var gateways = new Dictionary<int, IPlayerGateway>
     {
-        [HumanPlayerId] = new LocalConsolePlayerGateway(HumanPlayerId)
+        [HumanPlayerId] = new LocalConsolePlayerGateway(
+            HumanPlayerId,
+            output)
     };
 
     var remoteGateways = new List<NetworkService>();
@@ -124,18 +139,18 @@ static async Task RunGameAsync(
 
     try
     {
-        Console.WriteLine("=== Boomerang Australia ===");
-        Console.WriteLine($"Human players: {humanPlayers}");
-        Console.WriteLine($"Bots: {botPlayers}");
-        Console.WriteLine($"Total players: {players.Count}");
+        output.WriteLine("=== Boomerang Australia ===");
+        output.WriteLine($"Human players: {humanPlayers}");
+        output.WriteLine($"Bots: {botPlayers}");
+        output.WriteLine($"Total players: {players.Count}");
 
         if (humanPlayers > 1)
         {
             listener = new TcpListener(IPAddress.Any, ServerPort);
             listener.Start();
 
-            Console.WriteLine();
-            Console.WriteLine($"Server listening on port {ServerPort}.");
+            output.WriteLine("");
+            output.WriteLine($"Server listening on port {ServerPort}.");
 
             for (var playerId = HumanPlayerId + 1;
                  playerId <= humanPlayers;
@@ -143,7 +158,7 @@ static async Task RunGameAsync(
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                Console.WriteLine(
+                output.WriteLine(
                     $"Waiting for Human {playerId} to connect...");
 
                 var tcpClient = await listener.AcceptTcpClientAsync(
@@ -164,7 +179,7 @@ static async Task RunGameAsync(
                     throw;
                 }
 
-                Console.WriteLine($"Human {playerId} connected.");
+                output.WriteLine($"Human {playerId} connected.");
             }
 
             listener.Stop();
@@ -178,9 +193,9 @@ static async Task RunGameAsync(
                 new BotPlayerGateway(player.Id));
         }
 
-        Console.WriteLine();
-        Console.WriteLine("All players are ready.");
-        Console.WriteLine("Starting game...");
+        output.WriteLine("");
+        output.WriteLine("All players are ready.");
+        output.WriteLine("Starting game...");
 
         engine.StartGame();
 
@@ -188,8 +203,9 @@ static async Task RunGameAsync(
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            Console.WriteLine();
-            Console.WriteLine($"=== Round {engine.State.CurrentRound} ===");
+            output.WriteLine("");
+            output.WriteLine(
+                $"=== Round {engine.State.CurrentRound} ===");
 
             await PlayRoundAsync(
                 engine,
@@ -210,12 +226,12 @@ static async Task RunGameAsync(
 
             var roundResult = engine.CompleteRound(selectedActivities);
 
-            Console.WriteLine();
-            Console.WriteLine("Round completed.");
+            output.WriteLine("");
+            output.WriteLine("Round completed.");
 
             foreach (var player in players)
             {
-                Console.WriteLine(
+                output.WriteLine(
                     $"{player.Name}: {roundResult.GetTotalScore(player.Id)} points");
             }
 
@@ -232,7 +248,7 @@ static async Task RunGameAsync(
             engine.StartNextRound();
         }
 
-        DisplayFinalResult(engine);
+        DisplayFinalResult(engine, output);
     }
     finally
     {
@@ -393,8 +409,12 @@ static async Task<IReadOnlyDictionary<int, string?>> RequestActivitiesAsync(
 /// <summary>
 /// Displays cumulative scores in ranking order.
 /// </summary>
-static void DisplayFinalResult(GameEngine engine)
+static void DisplayFinalResult(
+    GameEngine engine,
+    IGameOutput output)
 {
+    ArgumentNullException.ThrowIfNull(output);
+
     var result = engine.FinalResult;
 
     if (result is null)
@@ -402,8 +422,8 @@ static void DisplayFinalResult(GameEngine engine)
         throw new InvalidOperationException("The final score has not been calculated.");
     }
 
-    Console.WriteLine();
-    Console.WriteLine("=== FINAL RESULT ===");
+    output.WriteLine("");
+    output.WriteLine("=== FINAL RESULT ===");
 
     var orderedPlayers = engine.State.Players
         .OrderBy(player => result.Ranking[player.Id]);
@@ -411,10 +431,9 @@ static void DisplayFinalResult(GameEngine engine)
     foreach (var player in orderedPlayers)
     {
         var rank = result.Ranking[player.Id];
-
         var total = result.GetTotalScore(player.Id);
 
-        Console.WriteLine(
+        output.WriteLine(
             $"Rank {rank}: {player.Name} - {total} points");
     }
 }

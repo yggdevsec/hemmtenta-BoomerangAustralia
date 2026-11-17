@@ -1,6 +1,7 @@
 
 using BoomerangGame.Communication;
 using BoomerangGame.Models;
+using BoomerangGame.Presentation;
 
 namespace BoomerangGame.Client;
 
@@ -10,15 +11,21 @@ namespace BoomerangGame.Client;
 public sealed class LocalConsolePlayerGateway : IPlayerGateway
 {
     private readonly int _playerId;
+    private readonly IGameOutput _output;
 
-    public LocalConsolePlayerGateway(int playerId)
+    public LocalConsolePlayerGateway(
+        int playerId,
+        IGameOutput output)
     {
         if (playerId < 0)
         {
             throw new ArgumentOutOfRangeException(nameof(playerId));
         }
 
+        ArgumentNullException.ThrowIfNull(output);
+
         _playerId = playerId;
+        _output = output;
     }
 
     public async Task<int> RequestCardSelectionAsync(
@@ -28,16 +35,20 @@ public sealed class LocalConsolePlayerGateway : IPlayerGateway
         ArgumentNullException.ThrowIfNull(request);
         ValidatePlayer(request.PlayerId);
 
-        Console.WriteLine();
-        Console.WriteLine(request.SelectionType == SelectionType.Throw
-            ? "Select your secret Throw card:"
-            : "Select a face-up card:");
+        _output.WriteLine("");
+
+        _output.WriteLine(
+            request.SelectionType == SelectionType.Throw
+                ? "Select your secret Throw card:"
+                : "Select a face-up card:");
 
         PrintCards(request.AvailableCards);
 
         while (true)
         {
-            Console.Write("Enter card ID: ");
+            cancellationToken.ThrowIfCancellationRequested();
+
+            _output.Write("Enter card ID: ");
 
             var input = await Console.In.ReadLineAsync(cancellationToken);
 
@@ -52,7 +63,7 @@ public sealed class LocalConsolePlayerGateway : IPlayerGateway
                 return cardId;
             }
 
-            Console.WriteLine("Invalid card ID. Try again.");
+            _output.WriteError("Invalid card ID. Try again.");
         }
     }
 
@@ -67,19 +78,21 @@ public sealed class LocalConsolePlayerGateway : IPlayerGateway
             .OrderBy(entry => entry.Key, StringComparer.Ordinal)
             .ToArray();
 
-        Console.WriteLine();
-        Console.WriteLine("Select an activity:");
-        Console.WriteLine("[0] Skip activity scoring");
+        _output.WriteLine("");
+        _output.WriteLine("Select an activity:");
+        _output.WriteLine("[0] Skip activity scoring");
 
         for (var index = 0; index < activities.Length; index++)
         {
-            Console.WriteLine(
+            _output.WriteLine(
                 $"[{index + 1}] {activities[index].Key} - {activities[index].Value} symbols");
         }
 
         while (true)
         {
-            Console.Write("Enter activity number: ");
+            cancellationToken.ThrowIfCancellationRequested();
+
+            _output.Write("Enter activity number: ");
 
             var input = await Console.In.ReadLineAsync(cancellationToken);
 
@@ -97,7 +110,7 @@ public sealed class LocalConsolePlayerGateway : IPlayerGateway
                     : activities[selection - 1].Key;
             }
 
-            Console.WriteLine("Invalid selection. Try again.");
+            _output.WriteError("Invalid selection. Try again.");
         }
     }
 
@@ -109,14 +122,15 @@ public sealed class LocalConsolePlayerGateway : IPlayerGateway
         cancellationToken.ThrowIfCancellationRequested();
         ValidatePlayer(update.PlayerId);
 
-        Console.WriteLine();
-        Console.WriteLine($"=== Player {_playerId} - Round {update.RoundNumber} ===");
+        _output.WriteLine("");
+        _output.WriteLine(
+            $"=== Player {_playerId} - Round {update.RoundNumber} ===");
 
         PrintCards(update.Hand);
 
         if (update.OwnDraft.Count > 0)
         {
-            Console.WriteLine("Your drafted cards:");
+            _output.WriteLine("Your drafted cards:");
             PrintCards(update.OwnDraft);
         }
 
@@ -127,14 +141,14 @@ public sealed class LocalConsolePlayerGateway : IPlayerGateway
                 continue;
             }
 
-            Console.WriteLine($"Player {playerId} - visible cards:");
+            _output.WriteLine($"Player {playerId} - visible cards:");
             PrintCards(cards);
         }
 
         if (update.LatestScore is not null &&
-            update.Phase is GamePhase.Scoring or GamePhase.Finished)
+            (update.Phase is GamePhase.Scoring or GamePhase.Finished))
         {
-            Console.WriteLine(
+            _output.WriteLine(
                 $"Score: {update.LatestScore.GetTotalScore(_playerId)}");
         }
 
@@ -149,16 +163,17 @@ public sealed class LocalConsolePlayerGateway : IPlayerGateway
         }
     }
 
-    private static void PrintCards(IEnumerable<Card> cards)
+    private void PrintCards(IEnumerable<Card> cards)
     {
         foreach (var card in cards)
         {
-            Console.WriteLine(
+            _output.WriteLine(
                 $"[{card.Id}] {card.Name} - Site {card.SiteId} - Number {card.Number}");
 
             foreach (var feature in card.Features)
             {
-                Console.WriteLine($"    {feature.Category}: {feature.Value}");
+                _output.WriteLine(
+                    $"    {feature.Category}: {feature.Value}");
             }
         }
     }
