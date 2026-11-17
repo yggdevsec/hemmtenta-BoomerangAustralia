@@ -1,0 +1,89 @@
+classDiagram
+    direction TB
+
+    class Program {
+        <<entrypoint>>
+        +RunGameAsync()
+        +PlayGameRoundAsync()
+    }
+
+    class GameSetup {
+        <<record>>
+        +Rules: GameRules
+        +Deck: Deck
+    }
+
+    class GameEngine {
+        +State: GameState
+        +StartGame()
+        +SelectCard()
+        +PassHands()
+        +CompleteRound()
+    }
+
+    class GameState {
+        +CurrentRound: int
+        +Phase: GamePhase
+        +Players: IReadOnlyList
+    }
+
+    class Player {
+        +Id: int
+        +Hand: IReadOnlyList
+        +Draft: IReadOnlyList
+    }
+
+    class DraftService {
+        +SelectCard()
+        +PassHands()
+        +CompleteRound()
+    }
+
+    class ScoringEngine {
+        +CalculateScores()
+    }
+
+    class IScoringRule {
+        <<interface>>
+        +CalculateScores()
+    }
+
+    class IPlayerGateway {
+        <<interface>>
+        +RequestCardSelectionAsync()
+        +RequestActivitySelectionAsync()
+        +SendPlayerUpdateAsync()
+    }
+
+    class LocalConsolePlayerGateway
+    class NetworkService
+    class BotPlayerGateway
+
+    class IGameOutput {
+        <<interface>>
+        +Write()
+        +WriteLine()
+        +WriteError()
+    }
+
+    class ConsoleOutput
+
+    Program ..> GameEngine : coordinates
+    Program ..> IPlayerGateway : communicates
+    Program ..> IGameOutput : output
+
+    GameEngine --> GameSetup : uses
+    GameEngine *-- GameState : owns
+    GameEngine --> DraftService : manages
+    GameEngine *-- ScoringEngine : owns
+
+    GameState o-- Player : contains
+    DraftService --> Player : manages cards
+    ScoringEngine --> IScoringRule : executes
+
+    LocalConsolePlayerGateway ..|> IPlayerGateway
+    NetworkService ..|> IPlayerGateway
+    BotPlayerGateway ..|> IPlayerGateway
+
+    LocalConsolePlayerGateway --> IGameOutput : injected
+    ConsoleOutput ..|> IGameOutput

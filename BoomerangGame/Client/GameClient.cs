@@ -100,14 +100,21 @@ public sealed class GameClient
                 }
             }
         }
+
         catch (EndOfStreamException)
         {
             _output.WriteLine("Disconnected from server.");
+        }
+        catch (InvalidDataException exception)
+        {
+            _output.WriteError($"Network error: {exception.Message}");
         }
         catch (IOException exception)
         {
             _output.WriteError($"Network error: {exception.Message}");
         }
+
+
     }
 
     /// <summary>
