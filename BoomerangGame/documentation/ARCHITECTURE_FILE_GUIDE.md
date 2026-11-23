@@ -12,12 +12,9 @@ This guide describes the **purpose** and **design benefit** of each file in the 
 |---|---|---|
 | `.editorconfig` | Standardizes formatting and naming conventions. | Keeps contributions consistent and easier to review. |
 | `.github/workflows/ci.yml` | Defines the GitHub Actions build and test workflow. | Detects integration and regression problems on supported pull requests. |
-| `.gitignore` | Excludes local build outputs and temporary files from version control. | Keeps the repository focused on source files. |
-| `BoomerangAustralia.sln` | Groups the game and test projects into one solution. | Enables a single build and test command. |
 | `README.md` | Explains setup, commands, architecture, and extension points. | Makes the project usable without inspecting the code first. |
 | `BoomerangGame/BoomerangGame.csproj` | Configures the .NET 10 executable and its project resources. | Centralizes build settings and content handling. |
 | `BoomerangGame.Tests/BoomerangGame.Tests.csproj` | Configures the xUnit test project and dependencies. | Keeps verification separate from game implementation. |
-| `BoomerangGame/Properties/launchSettings.json` | Contains local run/debug launch settings. | Simplifies debugging in compatible IDEs. |
 
 ## Application entry point and game flow
 
@@ -84,16 +81,20 @@ This guide describes the **purpose** and **design benefit** of each file in the 
 | `BoomerangGame/Presentation/IGameOutput.cs` | Defines output methods for information and errors. | Lets output be replaced or captured in tests. |
 | `BoomerangGame/Presentation/ConsoleOutput.cs` | Writes game information and errors to the console. | Provides the concrete console presentation behind IGameOutput. |
 
+
 ## Architecture documentation
 
 | File | Responsibility | Design role / benefit |
 |---|---|---|
-| `BoomerangGame/documentation/Boomerang_UML_Klassdiagram.mmd` | Contains an editable Mermaid class diagram. | Documents responsibilities and class/interface relationships. |
-| `BoomerangGame/documentation/Boomerang_UML_Sekvensdiagram.mmd` | Contains an editable Mermaid sequence diagram. | Explains the communication and control flow across components. |
-| `BoomerangGame/documentation/Boomerang_UML_Rapport.mmd` | Contains Mermaid diagrams prepared for the report. | Provides architecture material for the written and oral examination. |
-| `BoomerangGame/documentation/Boomerang_UML_Rapport.html` | Provides an HTML presentation of the report diagram. | Allows viewing the documentation in a browser. |
-| `BoomerangGame/documentation/Boomerang_UML_Rapport.svg` | Contains an SVG version of the report diagram. | Provides a scalable illustration for reports. |
-| `BoomerangGame/legacy/BoomerangAustralia.cs` | Preserves the original monolithic C# implementation. | Supports before/after comparison and legacy testing. |
+| `BoomerangGame/documentation/Boomerang_UML_Klassdiagram.mmd` | Contains the complete Mermaid class diagram. | Documents classes, interfaces, dependencies, and relationships. |
+| `BoomerangGame/documentation/Boomerang_UML_Sekvensdiagram.mmd` | Contains the Mermaid sequence diagram. | Illustrates game flow and communication between components. |
+| `BoomerangGame/documentation/Boomerang_UML_Sekvensdiagram.svg` | Rendered sequence diagram. | Provides a scalable diagram for reports and presentations. |
+| `BoomerangGame/documentation/Boomerang_UML_Rapport.mmd` | Contains a simplified class diagram. | Highlights the main architectural components for examination. |
+| `BoomerangGame/documentation/Boomerang_UML_Rapport.svg` | Rendered report class diagram. | Provides a scalable illustration for the written report. |
+| `BoomerangGame/documentation/Boomerang_UML_Utbyggbarhet.mmd` | Shows how USA and Europe editions can be added. | Demonstrates extensibility, OCP, and reuse of the existing game engine. |
+| `BoomerangGame/documentation/Boomerang_UML_Utbyggbarhet.svg` | Rendered extensibility diagram. | Supports explanations of future editions during the oral examination. |
+| `BoomerangGame/legacy/BoomerangAustralia.cs` | Preserves the original monolithic implementation. | Supports comparison with the refactored architecture and legacy testing. |
+
 
 ## Tests: bots, client, communication, and configuration
 
