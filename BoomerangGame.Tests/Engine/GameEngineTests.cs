@@ -439,7 +439,7 @@ public sealed class GameEngineTests
     }
 
     [Fact]
-    public void StartNextRound_UsesRemainingCardsBeforeRecycling()
+    public void StartNextRound_ShufflesAndReusesAllCards()
     {
         var engine = CreateEngine();
         engine.StartGame();
@@ -461,7 +461,9 @@ public sealed class GameEngineTests
         Assert.Equal(2, engine.State.CurrentRound);
         Assert.Equal(GamePhase.Drafting, engine.State.Phase);
         Assert.Equal(14, secondRoundCardIds.Count);
-        Assert.False(firstRoundCardIds.Overlaps(secondRoundCardIds));
+
+        Assert.True(firstRoundCardIds.Overlaps(secondRoundCardIds));
+
         Assert.Single(engine.State.ScoreHistory);
         Assert.False(engine.IsDraftComplete);
 

@@ -96,8 +96,6 @@ public sealed class BotPlayerGatewayCoverageTests
         Assert.Equal(0, random.CallCount);
     }
 
-
-
     [Fact]
     public async Task WrongPlayer_CardSelection_DoesNotUseRandom()
     {
@@ -171,8 +169,6 @@ public sealed class BotPlayerGatewayCoverageTests
 
         Assert.Equal(0, random.CallCount);
     }
-
-
 
     private static CardSelectionRequest CreateCardRequest(
         int playerId = PlayerId,

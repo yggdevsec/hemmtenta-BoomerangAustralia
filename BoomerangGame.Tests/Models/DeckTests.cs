@@ -231,18 +231,24 @@ public sealed class DeckTests
     }
 
     [Fact]
-    public void Reset_PlacesDealtCardsAfterRemainingCards()
+    public void Reset_ShufflesEntireDeck()
     {
-        var deck = CreateDeck(7);
+        var deck = CreateDeck(28);
 
-        deck.Deal(3);
+        deck.Deal(14);
         deck.Reset();
 
-        var cards = deck.Deal(4);
+        Assert.Equal(28, deck.RemainingCount);
+
+        var cards = deck.Deal(28);
 
         Assert.Equal(
-            new[] { 4, 5, 6, 7 },
-            cards.Select(card => card.Id).ToArray());
+            28,
+            cards.Select(card => card.Id).Distinct().Count());
+
+        Assert.Contains(
+            cards.Take(14),
+            card => card.Id <= 14);
     }
 
     [Fact]

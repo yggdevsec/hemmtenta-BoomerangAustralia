@@ -1,0 +1,58 @@
+flowchart TB
+    %% Four vertically stacked levels:
+    %% Program -> Edition providers -> Edition configuration -> Shared engine
+
+    Program["Program.cs<br/>Select game edition"]
+
+    subgraph Editions["1. Edition providers"]
+        direction TB
+        Australia["AustraliaEditionProvider<br/>(implemented)"]
+        USA["USAEditionProvider<br/>(planned)"]
+        Europe["EuropeEditionProvider<br/>(planned)"]
+        Provider["IGameEditionProvider<br/>CreateGameSetup()"]
+
+        Australia -. implements .-> Provider
+        USA -. implements .-> Provider
+        Europe -. implements .-> Provider
+    end
+
+    subgraph Configuration["2. Edition-specific configuration"]
+        direction TB
+        Setup["GameSetup"]
+        Rules["GameRules<br/>Rounds / passing / tie-breaks"]
+        Loader["CardLoader<br/>Reads edition CSV"]
+        Deck["Deck<br/>Edition-specific cards"]
+
+        Setup --> Rules
+        Setup --> Deck
+        Loader -->|provides cards| Deck
+    end
+
+    subgraph Engine["3. Shared game engine"]
+        direction TB
+        GameEngine["GameEngine"]
+        Draft["DraftService"]
+        Scoring["ScoringEngine"]
+        RuleInterface["IScoringRule"]
+        Shared["Shared scoring rules<br/>e.g. MatchingPairsRule"]
+        AustraliaRule["Australia rule<br/>CollectionRule"]
+        FutureRules["USA / Europe scoring rules<br/>(planned)"]
+
+        GameEngine --> Draft
+        GameEngine --> Scoring
+        Scoring -->|executes| RuleInterface
+        RuleInterface -. implemented by .-> Shared
+        RuleInterface -. implemented by .-> AustraliaRule
+        RuleInterface -. implemented by .-> FutureRules
+    end
+
+    %% Only the vertical backbone connects the layers.
+    %% Limiting cross-group edges prevents Mermaid from placing groups side by side.
+    Program -->|current| Australia
+    Program -. future .-> USA
+    Program -. future .-> Europe
+    Provider -->|providers create| Setup
+    Setup -->|configures| GameEngine
+
+    classDef planned stroke-dasharray: 5 4;
+    class USA,Europe,FutureRules planned;

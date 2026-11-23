@@ -79,8 +79,8 @@ public sealed class Deck
     }
 
     /// <summary>
-    /// Prepares the next round by shuffling dealt cards and placing them
-    /// below any cards that were not dealt in the previous round.
+    /// Restores all dealt cards and shuffles the entire deck
+    /// before the next round.
     /// </summary>
     public void Reset()
     {
@@ -89,9 +89,10 @@ public sealed class Deck
             return;
         }
 
-        ShuffleCards(_dealtCards);
         _remainingCards.AddRange(_dealtCards);
         _dealtCards.Clear();
+
+        ShuffleCards(_remainingCards);
     }
 
     private void ShuffleCards(List<Card> cards)

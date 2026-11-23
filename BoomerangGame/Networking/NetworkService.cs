@@ -72,8 +72,7 @@ public sealed class NetworkService : IPlayerGateway, IAsyncDisposable
                     Request = request
                 }, timeoutSource.Token);
 
-                var response = await _session.ReceiveAsync<CardSelectionResponse>(
-                    timeoutSource.Token);
+                var response = await _session.ReceiveAsync<CardSelectionResponse>(timeoutSource.Token);
 
                 if (!request.AvailableCards.Any(card => card.Id == response.CardId))
                 {
