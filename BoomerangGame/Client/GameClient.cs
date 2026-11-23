@@ -55,8 +55,7 @@ public sealed class GameClient
         {
             while (!cancellationToken.IsCancellationRequested)
             {
-                var message = await session.ReceiveAsync<JsonElement>(
-                    cancellationToken);
+                var message = await session.ReceiveAsync<JsonElement>(cancellationToken);
 
                 if (message.ValueKind != JsonValueKind.Object)
                 {
@@ -79,8 +78,7 @@ public sealed class GameClient
 
                         DisplayPlayerUpdate(update);
 
-                        if (update.GetProperty("phase").GetInt32() ==
-                            (int)GamePhase.Finished)
+                        if (update.GetProperty("phase").GetInt32() == (int)GamePhase.Finished)
                         {
                             return;
                         }
@@ -113,7 +111,6 @@ public sealed class GameClient
         {
             _output.WriteError($"Network error: {exception.Message}");
         }
-
 
     }
 
@@ -348,8 +345,7 @@ public sealed class GameClient
 
             if (string.IsNullOrWhiteSpace(activity.Name) || count <= 0)
             {
-                throw new InvalidDataException(
-                    "Invalid activity information.");
+                throw new InvalidDataException("Invalid activity information.");
             }
 
             activities.Add((activity.Name, count));

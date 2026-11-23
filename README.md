@@ -1,41 +1,98 @@
-# Boomerang Australia – startprojekt för enhetstester
+# Boomerang Australia – C#/.NET 10
 
-Den uppladdade filen `BoomerangAustralia.cs` är kopierad **oförändrad** till `BoomerangGame/`.
-Det här projektet är avsett för ett test-först-arbetssätt inför refaktorering.
+A refactored implementation of the Boomerang Australia card game, developed for the Software Engineering course (Z7005E) at Luleå University of Technology (LTU).
 
-## Krav
+The project uses C#/.NET 10, xUnit, and a modular architecture based on SOLID principles. The game supports 2–4 players, including human players and computer-controlled bots.
 
-- Windows med .NET 10 SDK (https://dotnet.microsoft.com/download/dotnet/10.0)
-- Visual Studio med stöd för .NET 10 eller VS Code med C#-tillägg
-- Internetanslutning första gången för återställning av testpaket (NuGet)
+## Requirements
 
-## Kör testerna
+- .NET 10 SDK
+- Windows, Visual Studio, or VS Code
 
-Öppna en terminal i mappen som innehåller `BoomerangAustralia.sln`.
+## Build and Run
 
-1. `dotnet restore BoomerangAustralia.sln`
-2. `dotnet build BoomerangAustralia.sln`
-3. `dotnet test BoomerangAustralia.sln`
+Open a terminal in the project root directory containing `BoomerangAustralia.sln`.
 
-Alternativt: Öppna `.sln` i Visual Studio och välj **Test > Test Explorer > Run All Tests**.
+Build the solution:
 
-## Avsiktligt misslyckade tester
+```cmd
+dotnet build BoomerangAustralia.sln
+```
 
-Tester för Collections (krav 10c), Animals (krav 10d) och slutpoäng (krav 12)
-är skrivna enligt reglerna och förväntas **misslyckas** med befintlig kod.
-Ändra **inte** testerna till felaktiga förväntade värden för att få grönt resultat.
-Rätta i stället implementationen i nästa steg.
+Start the server:
 
-Övriga tester visar exempel på befintliga funktioner som bör fungera.
-Testerna täcker ännu inte hela krav 1–12.
+```cmd
+dotnet run --project BoomerangGame -- <humans> <bots>
+```
 
-## Nästa steg
+Examples:
 
-- Utöka testplanen till alla krav 1–12.
-- Gör testbarheten bättre genom att isolera poängberäkning och spelregler från nätverk och konsol.
-- Först därefter refaktorera mot den föreslagna arkitekturen.
+| Command | Players |
+|---|---|
+| `dotnet run --project BoomerangGame -- 1 1` | 1 human + 1 bot |
+| `dotnet run --project BoomerangGame -- 1 3` | 1 human + 3 bots |
+| `dotnet run --project BoomerangGame -- 2 0` | 2 humans |
+| `dotnet run --project BoomerangGame -- 2 2` | 2 humans + 2 bots |
 
-## Viktigt
+The first human plays in the server console. Additional human players connect through TCP on port 2048.
 
-C#-versionen har redan vissa rättelser jämfört med ursprunglig Java-kod.
-Part A kräver därför även en separat analys av **Java-originalet**.
+Start a client in a separate terminal:
+
+```cmd
+dotnet run --project BoomerangGame -- 127.0.0.1
+```
+
+Replace `127.0.0.1` with the server's IP address when connecting from another computer.
+
+Start the server before connecting clients.
+
+## Testing
+
+Run all unit and integration tests:
+
+```cmd
+dotnet test BoomerangAustralia.sln
+```
+
+Run tests with code coverage:
+
+```cmd
+dotnet test BoomerangAustralia.sln --collect:"XPlat Code Coverage"
+```
+
+Tests use xUnit and cover game rules, scoring, networking, game state, and complete game rounds.
+
+## Architecture
+
+The application separates responsibilities into the following components:
+
+- **GameEngine:** Controls game flow and rounds.
+- **DraftService:** Handles card selection and passing.
+- **Deck:** Manages shuffling and dealing.
+- **ScoringEngine:** Calculates scores using `IScoringRule`.
+- **NetworkService:** Handles TCP communication.
+- **IGameEditionProvider:** Defines edition-specific game setup.
+
+Card data is stored in `BoomerangGame/Data/Cards/australia.csv`.
+
+UML diagrams are available in `BoomerangGame/documentation/`.
+
+## Adding New Editions – Example: Boomerang USA
+
+The architecture supports future extensions for Boomerang USA and Europe. Currently, only Australia is implemented.
+
+To add Boomerang USA:
+
+1. Create `Data/Cards/usa.csv` containing USA-specific cards, sites, regions, and features.
+2. Create `USAEditionProvider` implementing `IGameEditionProvider`.
+3. Implement USA-specific scoring rules using `IScoringRule`, reusing shared rules where applicable.
+4. Configure `GameRules` with the appropriate deck size, number of rounds, passing direction, and tie-break rules.
+5. Update `Program.cs` to select the appropriate edition provider instead of always using `AustraliaEditionProvider`.
+
+`GameEdition.USA` and `GameEdition.Europe` are already defined.
+
+This design allows additional editions without rewriting the core game engine.
+
+## Legacy Code
+
+The original C# implementation is preserved in `BoomerangGame/legacy/BoomerangAustralia.cs` for comparison with the refactored version.
