@@ -86,13 +86,18 @@ This guide describes the **purpose** and **design benefit** of each file in the 
 
 | File | Responsibility | Design role / benefit |
 |---|---|---|
+| `BoomerangGame/documentation/ARCHITECTURE_FILE_GUIDE.md` | Describes repository files, responsibilities, and architectural design decisions. | Provides a reference for the written report and oral examination. |
 | `BoomerangGame/documentation/Boomerang_UML_Klassdiagram.mmd` | Contains the complete Mermaid class diagram. | Documents classes, interfaces, dependencies, and relationships. |
-| `BoomerangGame/documentation/Boomerang_UML_Sekvensdiagram.mmd` | Contains the Mermaid sequence diagram. | Illustrates game flow and communication between components. |
-| `BoomerangGame/documentation/Boomerang_UML_Sekvensdiagram.svg` | Rendered sequence diagram. | Provides a scalable diagram for reports and presentations. |
-| `BoomerangGame/documentation/Boomerang_UML_Rapport.mmd` | Contains a simplified class diagram. | Highlights the main architectural components for examination. |
-| `BoomerangGame/documentation/Boomerang_UML_Rapport.svg` | Rendered report class diagram. | Provides a scalable illustration for the written report. |
-| `BoomerangGame/documentation/Boomerang_UML_Utbyggbarhet.mmd` | Shows how USA and Europe editions can be added. | Demonstrates extensibility, OCP, and reuse of the existing game engine. |
-| `BoomerangGame/documentation/Boomerang_UML_Utbyggbarhet.svg` | Rendered extensibility diagram. | Supports explanations of future editions during the oral examination. |
+| `BoomerangGame/documentation/Boomerang_UML_GameEngine_and_Scoring.mmd` | Contains the class diagram for the game engine and scoring architecture. | Illustrates separation of responsibilities and Strategy-based scoring. |
+| `BoomerangGame/documentation/Boomerang_UML_GameEngine_and_Scoring.png` | Rendered game engine and scoring class diagram. | Provides Figure 1 for the written report. |
+| `BoomerangGame/documentation/Boomerang_UML_PlayerCommunication_and_Interfaces.mmd` | Contains the class diagram for player communication and interfaces. | Illustrates interface-based communication, dependency inversion, and separation of network concerns. |
+| `BoomerangGame/documentation/Boomerang_UML_Sekvensdiagram.mmd` | Contains the overall Mermaid sequence diagram. | Documents game flow and interactions between components. |
+| `BoomerangGame/documentation/Boomerang_UML_Sekvensdiagram.png` | Rendered overall sequence diagram. | Provides a visual overview of game execution. |
+| `BoomerangGame/documentation/Boomerang_UML_Sequence_CardSelection_and_Passing.mmd` | Contains the sequence diagram for card selection and passing. | Illustrates interactions between Program.cs, IPlayerGateway, GameEngine, and DraftService. |
+| `BoomerangGame/documentation/Boomerang_UML_Sequence_CardSelection_and_Passing.png` | Rendered card selection and passing sequence diagram. | Provides Figure 3 for the written report. |
+| `BoomerangGame/documentation/Boomerang_UML_Sequence_Scoring_and_NextRound.mmd` | Contains the sequence diagram for scoring and round transitions. | Illustrates scoring-rule execution, state updates, game completion, and preparation of the next round. |
+| `BoomerangGame/documentation/Boomerang_UML_Sequence_Scoring_and_NextRound.png` | Rendered scoring and round transition sequence diagram. | Provides Figure 4 for the written report. |
+| `BoomerangGame/documentation/Boomerang_UML_Utbyggbarhet.mmd` | Contains the extensibility class diagram showing how USA and Europe editions can be added. | Demonstrates extensibility, OCP, and reuse of the existing game engine. |
 | `BoomerangGame/legacy/BoomerangAustralia.cs` | Preserves the original monolithic implementation. | Supports comparison with the refactored architecture and legacy testing. |
 
 
