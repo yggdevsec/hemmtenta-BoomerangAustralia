@@ -1,0 +1,58 @@
+classDiagram
+    direction TB
+
+    class Program {
+        <<entrypoint>>
+        +RunGameAsync()
+        +ConnectRemotePlayersAsync()
+        +SendPlayerUpdatesAsync()
+    }
+
+    class IPlayerGateway {
+        <<interface>>
+        +RequestCardSelectionAsync(request) Task
+        +RequestActivitySelectionAsync(request) Task
+        +SendPlayerUpdateAsync(update) Task
+    }
+
+    class LocalConsolePlayerGateway {
+        +RequestCardSelectionAsync(request) Task
+        +RequestActivitySelectionAsync(request) Task
+        +SendPlayerUpdateAsync(update) Task
+    }
+
+    class NetworkService {
+        +RequestCardSelectionAsync(request) Task
+        +RequestActivitySelectionAsync(request) Task
+        +SendPlayerUpdateAsync(update) Task
+        +DisposeAsync() ValueTask
+    }
+
+    class BotPlayerGateway {
+        +RequestCardSelectionAsync(request) Task
+        +RequestActivitySelectionAsync(request) Task
+        +SendPlayerUpdateAsync(update) Task
+    }
+
+    class IGameOutput {
+        <<interface>>
+        +Write(message)
+        +WriteLine(message)
+        +WriteError(message)
+    }
+
+    class ConsoleOutput {
+        +Write(message)
+        +WriteLine(message)
+        +WriteError(message)
+    }
+
+    Program ..> IPlayerGateway : uses
+    Program ..> ConsoleOutput : creates
+
+    LocalConsolePlayerGateway ..|> IPlayerGateway
+    NetworkService ..|> IPlayerGateway
+    BotPlayerGateway ..|> IPlayerGateway
+
+    LocalConsolePlayerGateway --> IGameOutput : injected
+    ConsoleOutput ..|> IGameOutput

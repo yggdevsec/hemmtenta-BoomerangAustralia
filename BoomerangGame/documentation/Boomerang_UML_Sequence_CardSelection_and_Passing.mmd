@@ -1,0 +1,38 @@
+sequenceDiagram
+    autonumber
+
+    participant P as Program.cs
+    participant GW as IPlayerGateway
+    participant G as GameEngine
+    participant D as DraftService
+
+    Note over P,D: One drafting round - 2 to 4 players
+    Note over G,D: GameEngine has created DraftService when dealing cards
+
+    loop Six selection steps (seven cards per player)
+        loop Each player
+            P->>GW: SendPlayerUpdateAsync(update)
+        end
+
+        Note over P,GW: Card requests run concurrently via Task.WhenAll
+        loop Each player
+            P->>GW: RequestCardSelectionAsync(request)
+            GW-->>P: Selected cardId
+        end
+
+        loop Each selected player and card
+            P->>G: SelectCard(playerId, cardId)
+            G->>D: SelectCard(playerId, cardId)
+        end
+
+        opt More selection steps remain
+            P->>G: PassHands()
+            G->>D: PassHands()
+        end
+    end
+
+    P->>G: CompleteDraft()
+    G->>D: CompleteRound()
+    Note over D: Pass final cards to previous player as Catch
+    P->>GW: SendPlayerUpdateAsync(update)
+    Note over P,GW: Throw cards may now be revealed

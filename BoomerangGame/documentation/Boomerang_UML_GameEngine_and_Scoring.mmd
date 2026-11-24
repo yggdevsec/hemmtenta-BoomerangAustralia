@@ -15,75 +15,58 @@ classDiagram
 
     class GameEngine {
         +State: GameState
+        +FinalResult: ScoreResult
         +StartGame()
-        +SelectCard()
+        +SelectCard(playerId, cardId)
         +PassHands()
-        +CompleteRound()
+        +CompleteDraft()
+        +CompleteRound() ScoreResult
+        +StartNextRound()
     }
 
     class GameState {
         +CurrentRound: int
         +Phase: GamePhase
         +Players: IReadOnlyList
+        +StartNextRound()
+        +RecordScoreResult(result)
+        +FinishGame()
     }
 
     class Player {
         +Id: int
         +Hand: IReadOnlyList
         +Draft: IReadOnlyList
+        +SetHand(cards)
+        +DraftCard(cardId) Card
+        +StartNewRound()
     }
 
     class DraftService {
-        +SelectCard()
+        +IsThrowSelection: bool
+        +IsComplete: bool
+        +SelectCard(playerId, cardId)
         +PassHands()
         +CompleteRound()
     }
 
     class ScoringEngine {
-        +CalculateScores()
+        +CalculateScores(context) ScoreResult
     }
 
     class IScoringRule {
         <<interface>>
-        +CalculateScores()
+        +Category: string
+        +Phase: ScoringPhase
+        +IsBonus: bool
+        +CalculateScores(context) IReadOnlyDictionary
     }
-
-    class IPlayerGateway {
-        <<interface>>
-        +RequestCardSelectionAsync()
-        +RequestActivitySelectionAsync()
-        +SendPlayerUpdateAsync()
-    }
-
-    class LocalConsolePlayerGateway
-    class NetworkService
-    class BotPlayerGateway
-
-    class IGameOutput {
-        <<interface>>
-        +Write()
-        +WriteLine()
-        +WriteError()
-    }
-
-    class ConsoleOutput
 
     Program ..> GameEngine : coordinates
-    Program ..> IPlayerGateway : communicates
-    Program ..> IGameOutput : output
-
     GameEngine --> GameSetup : uses
     GameEngine *-- GameState : owns
-    GameEngine --> DraftService : manages
+    GameEngine --> DraftService : coordinates
     GameEngine *-- ScoringEngine : owns
-
     GameState o-- Player : contains
     DraftService --> Player : manages cards
     ScoringEngine --> IScoringRule : executes
-
-    LocalConsolePlayerGateway ..|> IPlayerGateway
-    NetworkService ..|> IPlayerGateway
-    BotPlayerGateway ..|> IPlayerGateway
-
-    LocalConsolePlayerGateway --> IGameOutput : injected
-    ConsoleOutput ..|> IGameOutput

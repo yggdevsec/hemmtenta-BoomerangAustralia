@@ -1,0 +1,49 @@
+sequenceDiagram
+    autonumber
+
+    participant P as Program.cs
+    participant G as GameEngine
+    participant S as ScoringEngine
+    participant R as IScoringRule
+    participant ST as GameState
+    participant D as Deck
+
+    Note over P,G: Drafting is complete and activity choices have been collected
+    P->>G: CompleteRound(selectedActivities)
+    G->>G: ValidateActivitySelections()
+    G->>G: CreateScoringContext(Round)
+    G->>S: CalculateScores(roundContext)
+
+    loop Each active scoring rule
+        S->>R: CalculateScores(context)
+        R-->>S: Points by player
+    end
+    S-->>G: Round ScoreResult
+
+    G->>ST: BeginScoring()
+    Note over G,ST: Update players' visited sites and used activities
+    loop Each newly completed region
+        G->>ST: TryClaimRegion(regionId, playerId)
+    end
+    G->>ST: RecordScoreResult(roundResult)
+
+    alt Final round
+        G->>S: CalculateScores(finalContext)
+        S-->>G: Cumulative ScoreResult
+        G->>G: AddRanking(result)
+        G->>ST: RecordScoreResult(finalResult)
+        G->>ST: FinishGame()
+        G-->>P: Round ScoreResult
+        Note over P,G: Read FinalResult to display the winner
+    else More rounds remain
+        G-->>P: Round ScoreResult
+        P->>G: StartNextRound()
+        G->>D: Reset()
+        Note over G,D: Restore and shuffle all 28 cards
+        G->>ST: StartNextRound()
+        loop Each player
+            G->>D: Deal(7)
+            D-->>G: Seven cards
+        end
+        Note over G,ST: Create DraftService for the next round
+    end
